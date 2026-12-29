@@ -1,36 +1,35 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AnimatePresence, MotionConfig, motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'motion/react'
-import { gallery, handmade, handmadeLogo, heroPhoto, services, timeline, type Photo } from './data'
-import { whatsAppLinkProps } from './contact'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react'
+import { aboutPhoto, craftPieces, handmadeLogo, specialties, works } from './data'
+import { EMAIL, FACEBOOK_URL, INSTAGRAM, PHONE, whatsAppLinkProps } from './contact'
 import { Icon } from './components/Icons'
 import { WhatsAppFloat } from './components/WhatsAppFloat'
 import { Catalog } from './components/Catalog'
+import { ServicesPage } from './components/ServicesPage'
 import { Coverflow } from './components/Coverflow'
-import { Magnetic, Reveal, SplitWords, Stagger, TiltCard } from './components/motion'
-import { EASE_OUT, SPRING_SOFT, staggerChild } from './components/motionTokens'
+import facebookIcon from './assets/social/facebook.svg'
+import instagramIcon from './assets/social/instagram.svg'
+import whatsappIcon from './assets/social/whatsapp.svg'
+import { EASE_OUT } from './components/motionTokens'
 import './App.css'
 
 const Arrow = () => <span className="arrow" aria-hidden="true"><Icon name="arrow" /></span>
 
-function WorkPhoto({ photo, priority = false }: { photo: Photo; priority?: boolean }) {
-  return <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} style={{ objectPosition: photo.focus }} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async" draggable={false} />
-}
-
 const navItems = [
-  { id: 'sobre-mi', label: 'Sobre mí' },
-  { id: 'servicios', label: 'Servicios' },
-  { id: 'manualidades', label: 'Manualidades' },
-  { id: 'galeria', label: 'Galería' },
-  { id: 'catalogo', label: 'Catálogo' },
+  { id: 'servicios', label: 'Servicios', href: '/servicios' },
+  { id: 'sobre-mi', label: 'Sobre mí', href: '#sobre-mi' },
+  { id: 'manualidades', label: 'Manualidades', href: '#manualidades' },
+  { id: 'catalogo', label: 'Catálogo', href: '/catalogo' },
+  { id: 'contacto', label: 'Contacto', href: '#contacto' },
 ] as const
 
-function useActiveSection(ids: readonly string[]) {
+function useActiveSection(ids: readonly { id: string }[]) {
   const [active, setActive] = useState<string | null>(null)
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => { if (entry.isIntersecting) setActive(entry.target.id) })
     }, { rootMargin: '-45% 0px -50% 0px' })
-    ids.forEach((id) => { const el = document.getElementById(id); if (el) observer.observe(el) })
+    ids.forEach(({ id }) => { const el = document.getElementById(id); if (el) observer.observe(el) })
     return () => observer.disconnect()
   }, [ids])
   return active
@@ -42,10 +41,7 @@ function Brand({ onClick }: { onClick?: () => void }) {
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
-  const active = useActiveSection(navItems.map((item) => item.id))
-  const { scrollY } = useScroll()
-  useMotionValueEvent(scrollY, 'change', (value) => setScrolled(value > 24))
+  const active = useActiveSection(navItems)
   const closeMenu = () => setMenuOpen(false)
 
   useEffect(() => {
@@ -56,38 +52,23 @@ function Header() {
     return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', onKey) }
   }, [menuOpen])
 
-  return <header className={`site-header ${scrolled ? 'is-scrolled' : ''}`}>
+  return <header className="site-header">
     <Brand onClick={closeMenu} />
     <nav className="main-nav" aria-label="Navegación principal">
-      {navItems.map((item) => <a key={item.id} href={item.id === 'catalogo' ? '/catalogo' : `#${item.id}`} aria-current={active === item.id ? 'location' : undefined}>
-        {active === item.id && <motion.span layoutId="nav-pill" className="nav-pill" transition={SPRING_SOFT} />}
-        <span>{item.label}</span>
-      </a>)}
-      <Magnetic><a className="nav-cta" {...whatsAppLinkProps}>Hablemos <Arrow /></a></Magnetic>
+      {navItems.map((item) => <a key={item.id} href={item.href} aria-current={active === item.id ? 'location' : undefined}>{item.label}</a>)}
+      <a className="nav-cta" {...whatsAppLinkProps}>Hablemos</a>
     </nav>
     <button className="menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="mobile-nav" onClick={() => setMenuOpen((open) => !open)}>
       <span>{menuOpen ? 'Cerrar' : 'Menú'}</span>
       <span className={`burger ${menuOpen ? 'is-open' : ''}`} aria-hidden="true"><i /><i /></span>
     </button>
     <AnimatePresence>
-      {menuOpen && <motion.nav id="mobile-nav" className="mobile-nav" aria-label="Navegación móvil" initial={{ opacity: 0, clipPath: 'inset(0 0 100% 0)' }} animate={{ opacity: 1, clipPath: 'inset(0 0 0% 0)' }} exit={{ opacity: 0, clipPath: 'inset(0 0 100% 0)' }} transition={{ duration: 0.45, ease: EASE_OUT }}>
-        <motion.ol initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.06, delayChildren: 0.12 } } }}>
-          {[...navItems, { id: 'contacto', label: 'Contacto' }].map((item, index) => <motion.li key={item.id} variants={staggerChild}>
-            <a href={item.id === 'catalogo' ? '/catalogo' : `#${item.id}`} onClick={closeMenu}><small>0{index + 1}</small>{item.label}</a>
-          </motion.li>)}
-        </motion.ol>
+      {menuOpen && <motion.nav id="mobile-nav" className="mobile-nav" aria-label="Navegación móvil" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE_OUT }}>
+        <ol>{navItems.map((item) => <li key={item.id}><a href={item.href} onClick={closeMenu}>{item.label}</a></li>)}</ol>
         <a className="button button-primary mobile-nav-cta" {...whatsAppLinkProps} onClick={closeMenu}><span>Hablemos</span><Arrow /></a>
-        <p className="mobile-nav-foot">Estilismo integral · Duitama, Boyacá</p>
       </motion.nav>}
     </AnimatePresence>
   </header>
-}
-
-function SectionHeading({ title, copy }: { title: ReactNode; copy?: string }) {
-  return <Reveal className="section-heading" distance={18}>
-    <h2>{title}</h2>
-    {copy && <p className="section-copy">{copy}</p>}
-  </Reveal>
 }
 
 function RotatingWord({ words }: { words: readonly string[] }) {
@@ -105,202 +86,150 @@ function RotatingWord({ words }: { words: readonly string[] }) {
   </span>
 }
 
-function Hero() {
-  const ref = useRef<HTMLElement>(null)
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] })
-  const imageY = useTransform(scrollYProgress, [0, 1], ['translateY(0px)', 'translateY(60px)'])
-  const rise = (delay: number) => ({ initial: { opacity: 0, transform: 'translateY(16px)' }, animate: { opacity: 1, transform: 'translateY(0px)' }, transition: { duration: 0.8, ease: EASE_OUT, delay } })
-
-  return <section id="inicio" ref={ref} className="hero">
-    <div className="hero-copy">
-      <motion.p className="hero-place" {...rise(0.1)}>Alejandra Rojas, estilista en Duitama, Boyacá</motion.p>
-      <h1><SplitWords text="Tu belleza," delay={0.15} /> <em><SplitWords text="en su mejor versión." delay={0.3} /></em></h1>
-      <motion.p className="hero-intro" {...rise(0.6)}>En cada trabajo pongo dedicación, creatividad y amor por los detalles para resaltar la belleza y el estilo único de cada persona.</motion.p>
-      <motion.div className="hero-actions" {...rise(0.7)}>
-        <a className="button button-primary" {...whatsAppLinkProps}><span>Hablemos</span><Arrow /></a>
-        <a className="text-link" href="#servicios">Descubrir servicios <Icon name="down" /></a>
-      </motion.div>
-      <motion.p className="hero-specialty" {...rise(0.8)}>
-        <span>Especialidad en</span><RotatingWord words={services.map((service) => service.name.toLowerCase())} />
-      </motion.p>
+function Intro() {
+  return <section id="inicio" className="intro wrap">
+    <h1>Tu belleza, <em>en su mejor versión.</em></h1>
+    <div className="intro-side">
+      <p>Alejandra Rojas, estilista en Duitama, Boyacá</p>
+      <a className="button button-primary" href="/servicios"><span>Conoce más</span><Arrow /></a>
     </div>
-    <motion.figure className="hero-photo" initial={{ clipPath: 'inset(12% 0 0 0)', opacity: 0 }} animate={{ clipPath: 'inset(0% 0 0 0)', opacity: 1 }} transition={{ duration: 1.1, ease: EASE_OUT, delay: 0.15 }}>
-      <motion.div className="hero-photo-inner" style={{ transform: imageY }}><WorkPhoto photo={heroPhoto} priority /></motion.div>
-      <figcaption>Trabajo realizado en el salón</figcaption>
-    </motion.figure>
+    <p className="hero-specialty"><span>Especialidad en</span><RotatingWord words={specialties} /></p>
   </section>
 }
 
-const aboutPillars = [
-  { title: 'Escuchar', copy: 'Lo que quieres.' },
-  { title: 'Observar', copy: 'Lo que te hace sentir bien.' },
-  { title: 'Traducir', copy: 'En una propuesta que se sienta propia.' },
-] as const
+type Photo = { title: string; src: string; width: number; height: number; alt: string }
+type Viewer = { photos: readonly Photo[]; index: number }
+
+function Lightbox({ photos, index, onClose, onChange }: Viewer & { onClose: () => void; onChange: (index: number) => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const photo = photos[index]
+  const step = (delta: number) => onChange((index + delta + photos.length) % photos.length)
+
+  // <dialog> modal: atrapa el foco, cierra con Escape y devuelve el foco a la foto de origen.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current
+    dialog?.showModal()
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = ''; dialog?.close() }
+  }, [])
+
+  return <dialog ref={dialogRef} className="lightbox" aria-label={photo.title} onCancel={(event) => { event.preventDefault(); onClose() }}
+    onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
+    onKeyDown={(event) => { if (event.key === 'ArrowRight') step(1); if (event.key === 'ArrowLeft') step(-1) }}>
+    <button className="lightbox-close round-button" type="button" onClick={onClose} aria-label="Cerrar foto"><Icon name="close" /></button>
+    <button className="lightbox-nav lightbox-prev round-button" type="button" aria-label="Foto anterior" onClick={() => step(-1)}><Icon name="left" /></button>
+    <figure>
+      <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} />
+      <figcaption>{photo.title}</figcaption>
+    </figure>
+    <button className="lightbox-nav lightbox-next round-button" type="button" aria-label="Foto siguiente" onClick={() => step(1)}><Icon name="right" /></button>
+  </dialog>
+}
+
+function useViewer() {
+  const [viewer, setViewer] = useState<Viewer | null>(null)
+  const close = useCallback(() => setViewer(null), [])
+  const lightbox = viewer && <Lightbox {...viewer} onClose={close} onChange={(index) => setViewer({ ...viewer, index })} />
+  return { open: setViewer, lightbox }
+}
+
+function Showcase() {
+  const { open, lightbox } = useViewer()
+  return <section className="works" aria-labelledby="works-title">
+    <h2 id="works-title" className="sr-only">Trabajos realizados</h2>
+    <Coverflow items={works} label="Trabajos" getKey={(work) => work.title} getLabel={(work) => work.title} onOpen={(index) => open({ photos: works, index })} renderItem={(work, isActive) => <>
+      <img src={work.src} alt={work.alt} width={work.width} height={work.height} draggable={false} decoding="async" />
+      <span className="coverflow-caption"><span>{work.title}<small>{work.service}</small></span>{isActive && <span className="coverflow-hint">Ampliar <Icon name="arrow" /></span>}</span>
+    </>} />
+    {lightbox}
+  </section>
+}
 
 function About() {
-  return <section id="sobre-mi" className="about section-shell">
-    <div className="about-head">
-      <SectionHeading title={<>Más que un look.<br /><em>Un momento para ti.</em></>} />
-      <Reveal as="p" className="lead" distance={18}>Soy Alejandra Rojas, estilista profesional, y cada servicio que realizo refleja mi dedicación, creatividad y atención a los detalles.</Reveal>
+  return <section id="sobre-mi" className="about">
+    <div className="wrap">
+      <h2>Más que un look. <em>Un momento para ti.</em></h2>
+      <div className="about-split">
+        <div className="about-text">
+          <p className="lead">Soy <strong>Alejandra Rojas,</strong> estilista profesional, y cada servicio que realizo refleja mi dedicación, creatividad y atención a los detalles.</p>
+          <p>Mi propósito es resaltar la belleza de cada persona y crear looks que la hagan sentir auténtica, segura y especial.</p>
+        </div>
+        <figure className="about-figure">
+          <div className="about-frame">
+            {aboutPhoto
+              ? <img src={aboutPhoto} alt="Alejandra Rojas" width={1200} height={1500} loading="lazy" decoding="async" />
+              : <div className="about-placeholder"><span aria-hidden="true">AR</span><p>Foto de Alejandra<small>Vertical 4:5 · 1200×1500 px</small></p></div>}
+          </div>
+        </figure>
+      </div>
     </div>
-    <div className="about-copy">
-      <Reveal as="p" distance={18}>En este espacio podrás conocer un poco más sobre mi trabajo y mi pasión por la belleza. Mi propósito es resaltar la belleza de cada persona y crear looks que la hagan sentir auténtica, segura y especial.</Reveal>
-      <Stagger as="ol" className="pillars">
-        {aboutPillars.map((pillar) => <motion.li key={pillar.title} variants={staggerChild}><strong>{pillar.title}</strong><span>{pillar.copy}</span></motion.li>)}
-      </Stagger>
-      <Reveal distance={18}><a className="text-link" href="#contacto">Conocer más sobre Alejandra <Icon name="arrow" /></a></Reveal>
-    </div>
-  </section>
-}
-
-const photoReveal = { hidden: { clipPath: 'inset(14% 0 0 0)', opacity: 0 }, show: { clipPath: 'inset(0% 0 0 0)', opacity: 1, transition: { duration: 0.9, ease: EASE_OUT } } }
-
-function Services() {
-  const featured = services.filter((service) => service.photo)
-  const others = services.filter((service) => !service.photo)
-
-  return <section id="servicios" className="services section-shell">
-    <div className="services-head">
-      <SectionHeading title={<>Rituales <em>de belleza</em></>} />
-      <Reveal as="p" className="section-copy" distance={18}>Propuestas para acompañar tu estilo, tu ritmo y el momento que estás viviendo.</Reveal>
-    </div>
-    <div className="service-showcase">
-      {featured.map((service) => <article className="service-feature" key={service.name}>
-        <motion.div className="service-figure" initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.2 }}>
-          <motion.div className="service-image" variants={photoReveal}>
-            <WorkPhoto photo={service.photo!} />
-            <span className="service-tag">{service.work}</span>
-          </motion.div>
-        </motion.div>
-        <h3>{service.name}</h3>
-        <p>{service.description}</p>
-      </article>)}
-    </div>
-    <ul className="service-list">
-      {others.map((service) => <li key={service.name}>
-        <h3>{service.name}</h3>
-        <p>{service.description}</p>
-        <a className="text-link" {...whatsAppLinkProps} aria-label={`Consultar ${service.name} por WhatsApp`}>Consultar <Icon name="arrow" /></a>
-      </li>)}
-    </ul>
   </section>
 }
 
 function Handmade() {
-  const ref = useRef<HTMLElement>(null)
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
-  const depth = [
-    useTransform(scrollYProgress, [0, 1], ['translateY(40px)', 'translateY(-40px)']),
-    useTransform(scrollYProgress, [0, 1], ['translateY(110px)', 'translateY(-110px)']),
-    useTransform(scrollYProgress, [0, 1], ['translateY(70px)', 'translateY(-70px)']),
-  ]
-  return <section id="manualidades" ref={ref} className="handmade section-shell">
-    <div className="handmade-copy">
-      <SectionHeading title={<>También creo<br /><em>con mis manos.</em></>} />
-      <Reveal as="p">{handmade.description}</Reveal>
-      <Reveal className="handmade-logo-wrap"><img className="handmade-logo" src={handmadeLogo} alt="Hilos de Amor" /></Reveal>
-      <Reveal delay={0.1}><Magnetic><a className="button button-primary" href="/catalogo"><span>Visitar catálogo</span><Arrow /></a></Magnetic></Reveal>
+  const { open, lightbox } = useViewer()
+  return <section id="manualidades" className="handmade wrap">
+    <div className="handmade-head">
+      <img className="handmade-logo" src={handmadeLogo} alt="Hilos de Amor" />
+      <h2>También creo <em>con mis manos.</em></h2>
+      <a className="button button-primary" href="/catalogo"><span>Ver catálogo</span><Arrow /></a>
     </div>
-    <div className="craft-stack">
-      {handmade.items.map((item, index) => <motion.div className={`craft-layer craft-layer-${index + 1}`} key={item.title} style={{ transform: depth[index % depth.length] }}>
-        <Reveal delay={index * 0.1}>
-          <TiltCard as="article" className="craft-card"><img src={item.image} alt={item.title} loading="lazy" /><span>{item.title}</span></TiltCard>
-        </Reveal>
-      </motion.div>)}
-    </div>
-  </section>
-}
-
-// La trayectoria se publica cuando haya fechas reales en data.ts; mientras tanto no se muestran textos de relleno.
-const confirmedTimeline = timeline.filter((item) => !item.date.startsWith('['))
-const hasHistory = confirmedTimeline.some((item) => item.date !== 'Próximamente')
-
-function Experience() {
-  const ref = useRef<HTMLDivElement>(null)
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start 75%', 'end 55%'] })
-  const progress = useTransform(scrollYProgress, (v) => `scaleY(${v})`)
-  return <section className="experience section-shell">
-    <SectionHeading title={<>Mi <em>trayectoria.</em></>} />
-    <div className="timeline" ref={ref}>
-      <span className="timeline-rail" aria-hidden="true"><motion.i style={{ transform: progress }} /></span>
-      {confirmedTimeline.map((item, index) => <Reveal as="article" className="timeline-item" key={item.title} delay={index * 0.05}>
-        <span className="timeline-dot" aria-hidden="true" />
-        <span className="timeline-date">{item.date}</span>
-        <h3>{item.title}</h3><p>{item.description}</p>
-      </Reveal>)}
-    </div>
-  </section>
-}
-
-function Gallery() {
-  const [active, setActive] = useState<number | null>(null)
-  const closeRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (active === null) return
-    closeRef.current?.focus()
-    document.body.style.overflow = 'hidden'
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setActive(null)
-      if (event.key === 'ArrowRight') setActive((active + 1) % gallery.length)
-      if (event.key === 'ArrowLeft') setActive((active - 1 + gallery.length) % gallery.length)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', onKey) }
-  }, [active])
-
-  return <section id="galeria" className="gallery section-shell">
-    <div className="gallery-header">
-      <SectionHeading title={<>Detalles que <em>hablan por sí solos.</em></>} />
-      <Reveal as="p" className="section-copy" distance={18}>Trabajos realizados en el salón. Toca una foto para verla completa.</Reveal>
-    </div>
-    <Reveal distance={40}>
-      <Coverflow items={gallery} label="Galería" getKey={(item) => item.title} getLabel={(item) => item.title} onOpen={setActive} renderItem={(item, isActive) => <>
-        <WorkPhoto photo={item.photo} />
-        <span className="coverflow-caption"><span>{item.title}</span>{isActive && <span className="coverflow-hint">Ampliar <Arrow /></span>}</span>
-      </>} />
-    </Reveal>
-    <AnimatePresence>
-      {active !== null && <motion.div className="lightbox" role="dialog" aria-modal="true" aria-label="Vista ampliada de la galería" onClick={() => setActive(null)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: EASE_OUT }}>
-        <button ref={closeRef} className="lightbox-close round-button" type="button" onClick={() => setActive(null)} aria-label="Cerrar galería"><Icon name="close" /></button>
-        <button className="lightbox-nav lightbox-prev round-button" type="button" aria-label="Imagen anterior" onClick={(event) => { event.stopPropagation(); setActive((active - 1 + gallery.length) % gallery.length) }}><Icon name="left" /></button>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.figure key={active} onClick={(event) => event.stopPropagation()} initial={{ opacity: 0, transform: 'scale(0.96)' }} animate={{ opacity: 1, transform: 'scale(1)' }} exit={{ opacity: 0, transform: 'scale(0.96)' }} transition={{ duration: 0.25, ease: EASE_OUT }}>
-            <img src={gallery[active].photo.src} alt={gallery[active].photo.alt} />
-            <figcaption>{gallery[active].title}</figcaption>
-          </motion.figure>
-        </AnimatePresence>
-        <button className="lightbox-nav lightbox-next round-button" type="button" aria-label="Imagen siguiente" onClick={(event) => { event.stopPropagation(); setActive((active + 1) % gallery.length) }}><Icon name="right" /></button>
-      </motion.div>}
-    </AnimatePresence>
+    <ul className="craft-gallery">
+      {craftPieces.map((piece, index) => <motion.li key={piece.title} className={`craft craft-${index + 1}`} initial={{ opacity: 0, transform: 'translateY(28px)' }} whileInView={{ opacity: 1, transform: 'translateY(0px)' }} viewport={{ once: true, amount: 0.25 }} transition={{ duration: 0.7, delay: index * 0.08, ease: EASE_OUT }}>
+        <button type="button" aria-label={`Ampliar foto: ${piece.title}`} onClick={() => open({ photos: craftPieces, index })}>
+          <span className="craft-photo"><img src={piece.src} alt={piece.alt} width={piece.width} height={piece.height} loading="lazy" decoding="async" /></span>
+          <span className="craft-tag">{piece.title}</span>
+        </button>
+      </motion.li>)}
+    </ul>
+    {lightbox}
   </section>
 }
 
 const contactLinks = [
-  { label: 'Correo', value: 'alejarojaspersonal@gmail.com', href: 'mailto:alejarojaspersonal@gmail.com', external: false },
-  { label: 'Teléfono', value: '310 349 70 78', href: 'tel:+573103497078', external: false },
-  { label: 'Instagram', value: '@mrojasbecerra', href: 'https://www.instagram.com/mrojasbecerra?exln=MTc3dmFreWZiejNjMg==', external: true },
+  { label: 'Correo', icon: 'mail', value: EMAIL, href: `mailto:${EMAIL}`, external: false },
+  { label: 'Teléfono', icon: 'phone', value: PHONE.label, href: PHONE.href, external: false },
+  { label: 'Instagram', icon: 'instagram', value: INSTAGRAM.label, href: INSTAGRAM.href, external: true },
 ] as const
 
 function Contact() {
-  return <section id="contacto" className="contact section-shell">
-    <div className="contact-head">
-      <h2 className="contact-title"><Reveal distance={30}>Tu próximo</Reveal><Reveal distance={30} delay={0.08}><em>capítulo empieza aquí.</em></Reveal></h2>
-      <Reveal delay={0.15}><Magnetic strength={0.3}><a className="button button-light button-xl" {...whatsAppLinkProps}><span>Hablemos</span><Arrow /></a></Magnetic></Reveal>
-    </div>
-    <div className="contact-details">
-      <Reveal as="p">No dudes en contactarme para cualquier consulta o reserva.</Reveal>
-      <Stagger as="ul" className="contact-list">
-        {contactLinks.map((link) => <motion.li key={link.label} variants={staggerChild}>
-          <a className="contact-link" href={link.href} {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}><small>{link.label}</small><span>{link.value}</span><Arrow /></a>
-        </motion.li>)}
-      </Stagger>
+  return <section id="contacto" className="contact">
+    <div className="wrap contact-card">
+      <div className="contact-head">
+        <h2>Agenda tu cita</h2>
+        <p>Reserva tu espacio o resuelve tus dudas en un clic.</p>
+      </div>
+      <ul className="contact-list">
+        {contactLinks.map((link) => <li key={link.label}>
+          <a href={link.href} {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}>
+            <span className="contact-icon"><Icon name={link.icon} /></span>
+            <span><small>{link.label}</small><span className="contact-value">{link.value}</span></span>
+          </a>
+        </li>)}
+      </ul>
+      <a className="button button-light contact-cta" {...whatsAppLinkProps}><SocialIcon src={whatsappIcon} /><span>Hablemos</span><Arrow /></a>
     </div>
   </section>
 }
 
+/** Logo de marca (Simple Icons, CC0) pintado con el color del texto. */
+const SocialIcon = ({ src }: { src: string }) => <span className="social-icon" style={{ maskImage: `url("${src}")`, WebkitMaskImage: `url("${src}")` }} aria-hidden="true" />
+
 function Footer() {
-  return <footer className="footer section-shell">
+  return <footer className="footer wrap">
     <p className="footer-word" aria-hidden="true">Aleja<em> Rojas</em></p>
+    <div className="footer-links">
+      <nav aria-label="Secciones">
+        <ul>{navItems.map((item) => <li key={item.id}><a href={item.href}>{item.label}</a></li>)}</ul>
+      </nav>
+      <ul className="social" aria-label="Contacto y redes">
+        <li><a {...whatsAppLinkProps} aria-label={`WhatsApp ${PHONE.label}`}><SocialIcon src={whatsappIcon} /></a></li>
+        <li><a href={INSTAGRAM.href} target="_blank" rel="noreferrer" aria-label={`Instagram ${INSTAGRAM.label}`}><SocialIcon src={instagramIcon} /></a></li>
+        <li>{FACEBOOK_URL
+          ? <a href={FACEBOOK_URL} target="_blank" rel="noreferrer" aria-label="Facebook"><SocialIcon src={facebookIcon} /></a>
+          : <span className="social-pending" role="img" aria-label="Facebook, próximamente"><SocialIcon src={facebookIcon} /></span>}</li>
+      </ul>
+    </div>
     <div className="footer-row">
       <Brand />
       <span>© 2026 Laura Vargas · Desarrollo web</span>
@@ -316,11 +245,12 @@ function App() {
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
+  if (path.replace(/\/+$/, '') === '/servicios') return <><ServicesPage /><WhatsAppFloat /></>
   if (path.replace(/\/+$/, '') === '/catalogo') return <><Catalog onBack={() => setPath('/')} /><WhatsAppFloat /></>
   return <MotionConfig reducedMotion="user">
     <a className="skip-link" href="#sobre-mi">Saltar al contenido</a>
     <Header />
-    <main><Hero /><About /><Services /><Handmade />{hasHistory && <Experience />}<Gallery /><Contact /></main>
+    <main><Intro /><Showcase /><About /><Handmade /><Contact /></main>
     <Footer />
     <WhatsAppFloat />
   </MotionConfig>

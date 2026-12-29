@@ -1,0 +1,7 @@
+Fotos de fondo de cada categoría en la página /servicios.
+Guárdalas aquí con estos nombres (.jpg, .jpeg, .png o .webp), horizontales, mínimo 640×320 px:
+
+unas
+cabello
+facial
+cejas-pestanas
