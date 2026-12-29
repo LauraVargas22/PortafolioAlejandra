@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type KeyboardEvent } from 'react'
 import { motion, type PanInfo } from 'motion/react'
 import { SPRING_SOFT } from './motionTokens'
+import { Icon } from './Icons'
 
 type CoverflowProps<T> = {
   items: readonly T[]
@@ -61,12 +62,12 @@ export function Coverflow<T>({ items, label, getKey, getLabel, renderItem, onOpe
       })}
     </motion.div>
     <div className="coverflow-controls">
-      <button type="button" className="round-button" aria-label="Anterior" onClick={() => goTo(active - 1)}>←</button>
+      <button type="button" className="round-button" aria-label="Anterior" onClick={() => goTo(active - 1)}><Icon name="left" /></button>
       <div className="coverflow-dots">
         {items.map((item, index) => <button key={getKey(item)} type="button" aria-label={`Ir a ${getLabel(item)}`} aria-pressed={index === active} className={index === active ? 'is-active' : ''} onClick={() => goTo(index)}>{index === active && <motion.span layoutId={`${label}-dot`} className="dot-fill" transition={SPRING_SOFT} />}</button>)}
       </div>
       <span className="counter" aria-live="polite">{String(active + 1).padStart(2, '0')} <i>/ {String(count).padStart(2, '0')}</i></span>
-      <button type="button" className="round-button" aria-label="Siguiente" onClick={() => goTo(active + 1)}>→</button>
+      <button type="button" className="round-button" aria-label="Siguiente" onClick={() => goTo(active + 1)}><Icon name="right" /></button>
     </div>
   </div>
 }
